@@ -36,46 +36,54 @@ void ejecutar(const Configuracion& config) {
 
     try{
         for (long i = 0; i < config.lectores; ++i) {
-        hebras.emplace_back(
-            ejecutar_lectora,
-            static_cast<int>(i),
-            std::cref(config),
-            std::ref(*control),
-            std::ref(registro),
-            std::ref(diagnostico),
-            std::ref(stats_lectoras[i])
-        );
-    }
+            hebras.emplace_back(
+                ejecutar_lectora,
+                static_cast<int>(i),
+                std::cref(config),
+                std::ref(*control),
+                std::ref(registro),
+                std::ref(diagnostico),
+                std::ref(stats_lectoras[i])
+            );
+        }
 
-    for (long i = 0; i < config.escritores; ++i) {
-        hebras.emplace_back(
-            ejecutar_escritora,
-            static_cast<int>(config.lectores + i),
-            std::cref(config),
-            std::ref(*control),
-            std::ref(registro),
-            std::ref(diagnostico),
-            std::ref(stats_escritoras[i])
-        );
-    }
-}
-catch (...) {
-    for (auto& hebra : hebras) {
-        if (hebra.joinable()) {
-            hebra.join();
+        for (long i = 0; i < config.escritores; ++i) {
+            hebras.emplace_back(
+                ejecutar_escritora,
+                static_cast<int>(config.lectores + i),
+                std::cref(config),
+                std::ref(*control),
+                std::ref(registro),
+                std::ref(diagnostico),
+                std::ref(stats_escritoras[i])
+            );
         }
     }
+    catch (...) {
+        for (auto& hebra : hebras) {
+            if (hebra.joinable()) {
+                hebra.join();
+            }
+        }
     throw;
-}
-for (auto& hebra : hebras) {
-    if (hebra.joinable()) {
-        hebra.join();
     }
-}
+        for (auto& hebra : hebras) {
+            if (hebra.joinable()) {
+                hebra.join();
+        }
+    }
     // 3. Asignar id_hebra al comenzar cada hebra.
     // 4. Repetir K operaciones usando entrar_*() y salir_*().
     // 5. Acceder al registro y simular trabajo dentro del intervalo.
     // 6. Hacer join(), incluso si falla la creación de alguna hebra.
     // 7. Comprobar invariantes y verificar la traza.
+    ResultadoEjecucion resultado{};
+    resultado.version_final = registro.version;
+    resultado.doble_version_final = registro.doble_version;
+    resultado.inconsistencias = diagnostico.inconsistencias.load(std::memory_order_relaxed);
+    resultado.violaciones_exclusion = diagnostico.violaciones_exclusion.load(std::memory_order_relaxed);
+    resultado.max_lectoras_simultaneas = diagnostico.max_lectoras_simultaneas.load(std::memory_order_relaxed);
+
+    resultado.correcto = verificar_invariantes(config, resultado);
     // 8. Mostrar tiempos, esperas y resultados.
 }

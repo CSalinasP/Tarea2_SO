@@ -13,10 +13,13 @@ ResultadoTraza verificar_traza(
 }
 
 bool verificar_invariantes(
-    const Configuracion& /* config */,
-    const ResultadoEjecucion& /* resultado */
+    const Configuracion& config,
+    const ResultadoEjecucion& resultado
 ) {
-    // TODO: comprobar version == E*K y doble_version == 2*E*K.
-    // TODO: comprobar inconsistencias y violaciones de exclusión.
-    throw std::logic_error("Verificacion de invariantes pendiente.");
+    const long total_escrituras = config.escritores * config.operaciones;
+
+    return resultado.version_final == total_escrituras &&
+           resultado.doble_version_final == 2 * total_escrituras &&
+           resultado.inconsistencias == 0 &&
+           resultado.violaciones_exclusion == 0;
 }
