@@ -106,7 +106,10 @@ private:
 
     std::vector<AnotacionTraza> traza;
 
-    // TODO: definir contadores, banderas y turnos de admisión.
+    int lectoras = 0, esperan_leer = 0, esperan_escribir = 0;
+    bool escribiendo = false;
+    long proximo = 0, admision = 0;
+    void anotar(Tipo tipo, Accion accion);
 };
 
 // Control con operaciones atómicas y CAS.
