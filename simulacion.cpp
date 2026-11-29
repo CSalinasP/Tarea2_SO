@@ -25,8 +25,6 @@ void ejecutar(const Configuracion& config) {
         control = std::make_unique<ControlAtomicoRW>();
     }
 
-    // TODO:
-    // 1. Crear Registro y contadores atómicos de diagnóstico.
     Registro registro;
     Diagnostico diagnostico;
     std::vector<EstadisticasHebra> stats_lectoras(config.lectores);
@@ -73,11 +71,7 @@ void ejecutar(const Configuracion& config) {
                 hebra.join();
         }
     }
-    // 3. Asignar id_hebra al comenzar cada hebra.
-    // 4. Repetir K operaciones usando entrar_*() y salir_*().
-    // 5. Acceder al registro y simular trabajo dentro del intervalo.
-    // 6. Hacer join(), incluso si falla la creación de alguna hebra.
-    // 7. Comprobar invariantes y verificar la traza.
+
     ResultadoEjecucion resultado{};
     resultado.version_final = registro.version;
     resultado.doble_version_final = registro.doble_version;
@@ -86,6 +80,9 @@ void ejecutar(const Configuracion& config) {
     resultado.max_lectoras_simultaneas = diagnostico.max_lectoras_simultaneas.load(std::memory_order_relaxed);
 
     resultado.correcto = verificar_invariantes(config, resultado);
+    acumular_fallos(stats_lectoras, resultado);
+    acumular_fallos(stats_escritoras, resultado);
+
     if (config.modo == Modo::Cond && config.traza) {
         auto& monitor = static_cast<MonitorRW&>(*control);
         resultado.resultado_traza = verificar_traza(monitor.obtener_traza(), config.politica);
@@ -95,5 +92,10 @@ void ejecutar(const Configuracion& config) {
                   << " evidencia=" << revision.evidencia << '\n';
         if (!revision.politica_ok)
             std::cerr << "Anotacion " << revision.indice_error << ": " << revision.regla_incumplida << '\n';
+    } else if (config.modo == Modo::Atomic) {
+        std::cout << "correcto=" << (resultado.correcto ? "SI" : "NO")
+                  << " fallos_recurso_ocupado=" << resultado.fallos_recurso_ocupado
+                  << " fallos_escritoras_esperando=" << resultado.fallos_escritoras_esperando
+                  << " fallos_cas=" << resultado.fallos_cas << '\n';
     }
 }

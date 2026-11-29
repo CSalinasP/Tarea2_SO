@@ -130,8 +130,13 @@ private:
 
     std::atomic<std::uint64_t> estado{0};
 
-    // TODO: definir y documentar los campos de bits de estado.
+    static constexpr std::uint64_t UNO_LECTORA       = 1ULL;
+    static constexpr std::uint64_t MASCARA_LECTORAS  = 0xFFFFULL;
+    static constexpr std::uint64_t BIT_ESCRITORA     = 1ULL << 16;
+    static constexpr std::uint64_t UNO_ESPERANDO     = 1ULL << 17;
+    static constexpr std::uint64_t MASCARA_ESPERANDO = 0xFFFFULL << 17;
 };
+
 
 // Diagnósticos independientes del estado de admisión.
 

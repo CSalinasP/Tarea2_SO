@@ -15,11 +15,14 @@ ResumenEspera resumir_esperas(
 }
 
 void acumular_fallos(
-    const std::vector<EstadisticasHebra>& /* estadisticas */,
-    ResultadoEjecucion& /* resultado */
+    const std::vector<EstadisticasHebra>& estadisticas,
+    ResultadoEjecucion& resultado
 ) {
-    // TODO: sumar intentos fallidos separados por causa.
-    throw std::logic_error("Resumen de intentos fallidos pendiente.");
+    for (const auto& e : estadisticas) {
+        resultado.fallos_recurso_ocupado += e.fallos_recurso_ocupado;
+        resultado.fallos_escritoras_esperando += e.fallos_escritoras_esperando;
+        resultado.fallos_cas += e.fallos_cas;
+    }
 }
 
 void imprimir_resultados(

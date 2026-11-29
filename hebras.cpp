@@ -1,7 +1,5 @@
 #include "lectores_escritores.hpp"
 
-#include <stdexcept>
-
 thread_local EstadisticasHebra* estadisticas_hebra_actual = nullptr;
 
 void ejecutar_lectora(
