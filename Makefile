@@ -7,7 +7,12 @@ SOURCES := main.cpp configuracion.cpp controles.cpp simulacion.cpp \
 rw: $(SOURCES) lectores_escritores.hpp
 	$(CXX) $(CXXFLAGS) $(SOURCES) -o rw
 
+E1_SOURCES := tests/e1_cond.cpp $(filter-out main.cpp,$(SOURCES))
+
+rw_e1_cond: $(E1_SOURCES) lectores_escritores.hpp
+	$(CXX) $(CXXFLAGS) -I. $(E1_SOURCES) -o $@
+
 clean:
-	rm -f rw
+	rm -f rw rw_e1_cond
 
 .PHONY: clean

@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <memory>
+#include <iostream>
 #include <stdexcept>
 #include <thread>
 
@@ -85,5 +86,14 @@ void ejecutar(const Configuracion& config) {
     resultado.max_lectoras_simultaneas = diagnostico.max_lectoras_simultaneas.load(std::memory_order_relaxed);
 
     resultado.correcto = verificar_invariantes(config, resultado);
-    // 8. Mostrar tiempos, esperas y resultados.
+    if (config.modo == Modo::Cond && config.traza) {
+        auto& monitor = static_cast<MonitorRW&>(*control);
+        resultado.resultado_traza = verificar_traza(monitor.obtener_traza(), config.politica);
+        resultado.traza_verificada = true;
+        const auto& revision = resultado.resultado_traza;
+        std::cout << "politica_ok=" << (revision.politica_ok ? "SI" : "NO")
+                  << " evidencia=" << revision.evidencia << '\n';
+        if (!revision.politica_ok)
+            std::cerr << "Anotacion " << revision.indice_error << ": " << revision.regla_incumplida << '\n';
+    }
 }
