@@ -1,8 +1,13 @@
 #include "lectores_escritores.hpp"
-#include <thread>
+
 #include <stdexcept>
+#include <thread> //Para la implementación de los cuatros ControlAtomix
 
 thread_local int id_hebra = -1;
+
+namespace {
+thread_local int turno = -1;
+} // namespace
 
 MonitorRW::MonitorRW(Politica p, bool habilitar_traza)
     : politica(p), registrar_traza(habilitar_traza) {}
@@ -67,68 +72,87 @@ std::vector<AnotacionTraza> MonitorRW::obtener_traza() {
 }
 
 void ControlAtomicoRW::entrar_lectura() {
-    while (true) { 
-        std::uint64_t esperado = estado.load();
+    // TODO: comprobar condiciones y admitir mediante CAS.
+    std::uint64_t actual = estado.load(std::memory_order_relaxed);
 
-        if ((esperado & BIT_ESCRITORA) != 0) {
+    while (true) {
+        if ((actual & BIT_ESCRITORA_ACTIVA) != 0) {
             if (estadisticas_hebra_actual != nullptr) {
-                estadisticas_hebra_actual->fallos_recurso_ocupado++;
-            }
-            std::this_thread::yield(); 
-            continue;
-        }
-
-        if ((esperado & MASCARA_ESPERANDO) != 0) {
-            if (estadisticas_hebra_actual != nullptr) {
-                estadisticas_hebra_actual->fallos_escritoras_esperando++;
+                ++estadisticas_hebra_actual->fallos_recurso_ocupado;
             }
             std::this_thread::yield();
+            actual = estado.load(std::memory_order_relaxed);
             continue;
         }
 
-        std::uint64_t nuevo = esperado + UNO_LECTORA;
-        if (estado.compare_exchange_weak(esperado, nuevo)) {
+        if ((actual & MASK_ESPERA_ESCRITORAS) != 0) {
+            if (estadisticas_hebra_actual != nullptr) {
+                ++estadisticas_hebra_actual->fallos_escritoras_esperando;
+            }
+            std::this_thread::yield();
+            actual = estado.load(std::memory_order_relaxed);
+            continue;
+        }
+
+        const std::uint64_t deseado = actual + INC_LECTORA;
+        if (estado.compare_exchange_weak(
+                actual,
+                deseado,
+                std::memory_order_acquire,
+                std::memory_order_relaxed
+            )) {
             return;
         }
 
         if (estadisticas_hebra_actual != nullptr) {
-            estadisticas_hebra_actual->fallos_cas++;
+            ++estadisticas_hebra_actual->fallos_cas;
         }
-        std::this_thread::yield();
     }
 }
 
 void ControlAtomicoRW::salir_lectura() {
-    estado.fetch_sub(UNO_LECTORA);
+    // TODO: descontar una lectora activa.
+  estado.fetch_sub(INC_LECTORA, std::memory_order_release);
 }
 
 void ControlAtomicoRW::entrar_escritura() {
+    // TODO: registrar espera y admitir mediante CAS.
+   // Registra la espera antes de competir para bloquear el ingreso de nuevas lectoras.
+    std::uint64_t actual =
+        estado.fetch_add(INC_ESPERA_ESCRITORA, std::memory_order_relaxed) +
+        INC_ESPERA_ESCRITORA;
 
-    estado.fetch_add(UNO_ESPERANDO);
-
-    while (true) { 
-        std::uint64_t esperado = estado.load();
-
-        if ((esperado & (BIT_ESCRITORA | MASCARA_LECTORAS)) != 0) {
+    while (true) {
+        if ((actual & MASK_RECURSO_OCUPADO) != 0) {
             if (estadisticas_hebra_actual != nullptr) {
-                estadisticas_hebra_actual->fallos_recurso_ocupado++;
+                ++estadisticas_hebra_actual->fallos_recurso_ocupado;
             }
             std::this_thread::yield();
+            actual = estado.load(std::memory_order_relaxed);
             continue;
         }
 
-        std::uint64_t nuevo = (esperado - UNO_ESPERANDO) | BIT_ESCRITORA;
-        if (estado.compare_exchange_weak(esperado, nuevo)) {
+        // Descuenta esta escritora de la espera y marca escritora activa en una sola operación CAS.
+        const std::uint64_t deseado =
+            (actual - INC_ESPERA_ESCRITORA) | BIT_ESCRITORA_ACTIVA;
+
+        if (estado.compare_exchange_weak(
+                actual,
+                deseado,
+                std::memory_order_acquire,
+                std::memory_order_relaxed
+            )) {
             return;
         }
 
         if (estadisticas_hebra_actual != nullptr) {
-            estadisticas_hebra_actual->fallos_cas++;
+            ++estadisticas_hebra_actual->fallos_cas;
         }
-        std::this_thread::yield();
     }
 }
 
+
 void ControlAtomicoRW::salir_escritura() {
-    estado.fetch_sub(BIT_ESCRITORA);
+    // TODO: desmarcar la escritora activa.
+    estado.fetch_and(~BIT_ESCRITORA_ACTIVA, std::memory_order_release);
 }
