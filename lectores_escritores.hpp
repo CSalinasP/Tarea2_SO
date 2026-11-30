@@ -128,21 +128,15 @@ private:
         "Se requiere un atomic<uint64_t> siempre lock-free."
     );
 
+    std::atomic<std::uint64_t> estado{0};
 
-    // TODO: definir y documentar los campos de bits de estado.
-    //Definimos la cantidad máximo de bits para los controles.cpp, para completar el punto R8
-    static constexpr int SHIFT_ESPERA_ESCRITORAS = 32;
-    static constexpr std::uint64_t MASK_LECTORAS = 0xFFFFFFFFULL;
-    static constexpr std::uint64_t MASK_ESPERA_ESCRITORAS =
-        0x7FFFFFFFULL << SHIFT_ESPERA_ESCRITORAS;
-    static constexpr std::uint64_t INC_LECTORA = 1ULL;
-    static constexpr std::uint64_t INC_ESPERA_ESCRITORA =
-        1ULL << SHIFT_ESPERA_ESCRITORAS;
-    static constexpr std::uint64_t BIT_ESCRITORA_ACTIVA = 1ULL << 63;
-    static constexpr std::uint64_t MASK_RECURSO_OCUPADO =
-        BIT_ESCRITORA_ACTIVA | MASK_LECTORAS;
+    static constexpr std::uint64_t UNO_LECTORA       = 1ULL;
+    static constexpr std::uint64_t MASCARA_LECTORAS  = 0xFFFFULL;
+    static constexpr std::uint64_t BIT_ESCRITORA     = 1ULL << 16;
+    static constexpr std::uint64_t UNO_ESPERANDO     = 1ULL << 17;
+    static constexpr std::uint64_t MASCARA_ESPERANDO = 0xFFFFULL << 17;
+};
 
-    std::atomic<std::uint64_t> estado{0};};
 
 // Diagnósticos independientes del estado de admisión.
 
