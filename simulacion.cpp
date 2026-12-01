@@ -94,6 +94,10 @@ void ejecutar(const Configuracion& config) {
             std::cerr << "Anotacion " << revision.indice_error << ": " << revision.regla_incumplida << '\n';
     } else if (config.modo == Modo::Atomic) {
         std::cout << "correcto=" << (resultado.correcto ? "SI" : "NO")
+                  << " version_final=" << resultado.version_final
+                  << " doble_version_final=" << resultado.doble_version_final
+                  << " inconsistencias=" << resultado.inconsistencias
+                  << " violaciones_exclusion=" << resultado.violaciones_exclusion
                   << " fallos_recurso_ocupado=" << resultado.fallos_recurso_ocupado
                   << " fallos_escritoras_esperando=" << resultado.fallos_escritoras_esperando
                   << " fallos_cas=" << resultado.fallos_cas << '\n';
