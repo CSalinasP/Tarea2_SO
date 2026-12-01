@@ -1,10 +1,13 @@
+
 #include "lectores_escritores.hpp"
 
 #include <chrono>
 #include <memory>
-#include <iostream>
-#include <stdexcept>
 #include <thread>
+#include <vector>
+
+typedef std::chrono::steady_clock Reloj;
+typedef std::chrono::duration<double> Segundos;
 
 void simular_trabajo(long duracion_us) {
     if (duracion_us > 0) {
@@ -29,11 +32,13 @@ void ejecutar(const Configuracion& config) {
     Diagnostico diagnostico;
     std::vector<EstadisticasHebra> stats_lectoras(config.lectores);
     std::vector<EstadisticasHebra> stats_escritoras(config.escritores);
-    // 2. Crear L lectoras y E escritoras con std::thread. 
     std::vector<std::thread> hebras;
     hebras.reserve(config.lectores + config.escritores);
 
-    try{
+    const Reloj::time_point inicio_pared = Reloj::now();
+    const double inicio_cpu = obtener_tiempo_cpu_s();
+
+    try {
         for (long i = 0; i < config.lectores; ++i) {
             hebras.emplace_back(
                 ejecutar_lectora,
@@ -57,20 +62,23 @@ void ejecutar(const Configuracion& config) {
                 std::ref(stats_escritoras[i])
             );
         }
-    }
-    catch (...) {
+    } catch (...) {
         for (auto& hebra : hebras) {
             if (hebra.joinable()) {
                 hebra.join();
             }
         }
-    throw;
+        throw;
     }
-        for (auto& hebra : hebras) {
-            if (hebra.joinable()) {
-                hebra.join();
+
+    for (auto& hebra : hebras) {
+        if (hebra.joinable()) {
+            hebra.join();
         }
     }
+
+    const Reloj::time_point fin_pared = Reloj::now();
+    const double fin_cpu = obtener_tiempo_cpu_s();
 
     ResultadoEjecucion resultado{};
     resultado.version_final = registro.version;
@@ -79,23 +87,22 @@ void ejecutar(const Configuracion& config) {
     resultado.violaciones_exclusion = diagnostico.violaciones_exclusion.load(std::memory_order_relaxed);
     resultado.max_lectoras_simultaneas = diagnostico.max_lectoras_simultaneas.load(std::memory_order_relaxed);
 
-    resultado.correcto = verificar_invariantes(config, resultado);
+    resultado.tiempo_pared_s = Segundos(fin_pared - inicio_pared).count();
+    resultado.tiempo_cpu_s = fin_cpu - inicio_cpu;
+    resultado.espera_lectoras = resumir_esperas(stats_lectoras);
+    resultado.espera_escritoras = resumir_esperas(stats_escritoras);
+
     acumular_fallos(stats_lectoras, resultado);
     acumular_fallos(stats_escritoras, resultado);
+    resultado.correcto = verificar_invariantes(config, resultado);
 
     if (config.modo == Modo::Cond && config.traza) {
         auto& monitor = static_cast<MonitorRW&>(*control);
         resultado.resultado_traza = verificar_traza(monitor.obtener_traza(), config.politica);
         resultado.traza_verificada = true;
-        const auto& revision = resultado.resultado_traza;
-        std::cout << "politica_ok=" << (revision.politica_ok ? "SI" : "NO")
-                  << " evidencia=" << revision.evidencia << '\n';
-        if (!revision.politica_ok)
-            std::cerr << "Anotacion " << revision.indice_error << ": " << revision.regla_incumplida << '\n';
-    } else if (config.modo == Modo::Atomic) {
-        std::cout << "correcto=" << (resultado.correcto ? "SI" : "NO")
-                  << " fallos_recurso_ocupado=" << resultado.fallos_recurso_ocupado
-                  << " fallos_escritoras_esperando=" << resultado.fallos_escritoras_esperando
-                  << " fallos_cas=" << resultado.fallos_cas << '\n';
     }
+
+    imprimir_resultados(config, resultado);
 }
+
+
